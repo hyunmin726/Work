@@ -23,7 +23,7 @@ jobs:
       DORA_OUTPUT_DIR: dora-output
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Collect metrics and create weekly report
         uses: actions/github-script@v7
