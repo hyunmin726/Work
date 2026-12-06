@@ -67,6 +67,21 @@ docker compose down
 빌드하고 컨테이너를 실행해 주요 페이지의 HTTP 응답을 확인합니다. 검증에 성공하면
 GitHub Container Registry에 `main`/`latest`, 버전 태그, 커밋 SHA 태그로 이미지를 push합니다.
 
+## Dependabot 및 보안 스캔
+
+`.github/dependabot.yml`은 npm 의존성과 GitHub Actions를 매주 월요일 04:00(KST)에 확인합니다.
+patch와 minor 업데이트는 각각 그룹 PR로 묶고 major 업데이트는 별도 PR로 둡니다.
+`.github/workflows/dependabot-auto-merge.yml`은 Dependabot patch PR만 CI 검증이 모두 통과한 뒤
+squash 자동 머지를 요청합니다. minor/major PR은 자동 머지하지 않습니다. 이 동작을 위해
+저장소에서 **Allow auto-merge**와 `main` 브랜치 보호 규칙의 필수 CI 검사를 설정해야 합니다.
+
+`.github/workflows/security-scan.yml`은 매주 월요일 04:30(KST), `main`의 패키지 파일 변경 시,
+또는 수동 실행 시 `npm audit`과 Snyk 검사를 실행합니다. 발견 결과는
+`[Security] Dependency scan results` 이슈 하나에 생성/갱신하며, 두 스캔이 모두 정상 완료되고
+취약점이 없어지면 자동으로 닫습니다. Snyk 사용을 위해 저장소의
+**Settings → Secrets and variables → Actions**에 `SNYK_TOKEN` secret을 등록하세요. 등록 전에는
+스캔 미설정 상태를 이슈에 알리고, 미완료 스캔을 근거로 이슈를 닫지 않습니다.
+
 ## GitHub Projects 계획·추적
 
 이슈 생성 시 다음 Issue Form을 사용하면 계획에 필요한 정보와 완료 조건을 일정한 형식으로

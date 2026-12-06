@@ -1,0 +1,82 @@
+name: Dependency security scan
+
+"on":
+  push:
+    branches:
+      - main
+    paths:
+      - package.json
+      - package-lock.json
+      - scripts/report-security-findings.js
+  schedule:
+    - cron: "30 19 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependency-security-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run npm audit
+        run: npm audit --json > npm-audit.json
+        continue-on-error: true
+
+      - name: Run Snyk test
+        if: env.SNYK_TOKEN != ''
+        run: npx --yes snyk@latest test --json > snyk-report.json
+        continue-on-error: true
+
+      - name: Build security issue report
+        id: report
+        run: node scripts/report-security-findings.js npm-audit.json snyk-report.json
+
+      - name: Create or update security issue
+        if: steps.report.outputs.has_findings == 'true' || steps.report.outputs.scans_complete != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAS_FINDINGS: ${{ steps.report.outputs.has_findings }}
+          SCANS_COMPLETE: ${{ steps.report.outputs.scans_complete }}
+        shell: bash
+        run: |
+          title="[Security] Dependency scan results"
+          issue_number="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title == "[Security] Dependency scan results") | .number' \
+            | head -n 1)"
+
+          if [[ -z "$issue_number" ]]; then
+            gh issue create --title "$title" --body-file security-scan-report.md
+          else
+            gh issue edit "$issue_number" --body-file security-scan-report.md
+          fi
+
+      - name: Close resolved security issue
+        if: steps.report.outputs.has_findings == 'false' && steps.report.outputs.scans_complete == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          issue_number="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title == "[Security] Dependency scan results") | .number' \
+            | head -n 1)"
+
+          if [[ -n "$issue_number" ]]; then
+            gh issue close "$issue_number" \
+              --comment "npm audit and Snyk completed without findings. Closing this automated report."
+          fi
