@@ -1,8 +1,20 @@
 {
-  "name": "work",
-  "version": "1.0.0",
-  "private": true,
+  "name": "@hyunmin726/work",
+  "version": "1.0.1",
   "description": "Git and learning management practice project",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyunmin726/Work.git"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "docs/",
+    "scripts/"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "scripts": {
     "lint": "node --check scripts/dora-metrics.js && node --check scripts/static-pages.test.js",
     "test": "node --test"
