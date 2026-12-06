@@ -1,0 +1,78 @@
+name: Build and publish Docker image
+
+"on":
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --tag work-site:smoke .
+
+      - name: Run container smoke test
+        shell: bash
+        run: |
+          docker run --detach --rm --name work-site-smoke -p 127.0.0.1:8080:80 work-site:smoke
+          trap 'docker stop work-site-smoke >/dev/null 2>&1 || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/ --output /tmp/work-site-index.html; then
+              break
+            fi
+            sleep 2
+          done
+
+          grep -q '<title>DORA Metrics Dashboard</title>' /tmp/work-site-index.html
+          for page in study-record.html grade-prediction.html learning-analysis.html; do
+            curl --fail --silent "http://127.0.0.1:8080/$page" >/dev/null
+          done
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare image tags
+        if: github.event_name != 'pull_request'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/hyunmin726/work
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Push verified image
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            docker tag work-site:smoke "$tag"
+            docker push "$tag"
+          done <<< "$IMAGE_TAGS"

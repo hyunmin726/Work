@@ -48,6 +48,25 @@ Build/Test만 수행합니다. `dorny/paths-filter`로 `docs/**`, `package.json`
 `package-lock.json` 변경을 감지하고, 배포 대상 파일이 변경된 경우에만 배포용 아티팩트를
 생성합니다.
 
+## Docker
+
+저장소의 `docs/` 정적 페이지를 Nginx 이미지로 제공합니다. Docker Compose로 로컬에서 실행할 수
+있습니다.
+
+```bash
+docker compose up --build -d
+```
+
+브라우저에서 `http://localhost:8080`을 열고, 종료할 때는 다음 명령을 실행합니다.
+
+```bash
+docker compose down
+```
+
+`.github/workflows/docker-image.yml`은 Pull Request와 `main` 또는 `v*` 태그 push에서 이미지를
+빌드하고 컨테이너를 실행해 주요 페이지의 HTTP 응답을 확인합니다. 검증에 성공하면
+GitHub Container Registry에 `main`/`latest`, 버전 태그, 커밋 SHA 태그로 이미지를 push합니다.
+
 ## GitHub Projects 계획·추적
 
 이슈 생성 시 다음 Issue Form을 사용하면 계획에 필요한 정보와 완료 조건을 일정한 형식으로
