@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>학습 기록 관리</title>
+  <script src="study-records.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -96,6 +97,7 @@
     .record-actions button { padding: 7px 10px; font-size: .85rem; }
     .empty { padding: 28px 12px; text-align: center; color: var(--muted); }
     .message { min-height: 20px; margin: 10px 0 0; color: var(--success); font-size: .9rem; }
+    .message.error { color: var(--danger); }
     @media (max-width: 760px) {
       body { padding: 24px 12px; }
       .layout { grid-template-columns: 1fr; }
@@ -198,7 +200,7 @@
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
         return Array.isArray(saved) ? saved : [];
       } catch {
-        messageElement.textContent = "저장된 기록을 불러오지 못했습니다.";
+        showMessage("저장된 기록을 불러오지 못했습니다.", "error");
         return [];
       }
     }
@@ -206,24 +208,26 @@
     function saveRecord(event) {
       event.preventDefault();
       const formData = new FormData(form);
-      const record = {
-        id: editingId || createId(),
+      const input = {
         topic: formData.get("topic").trim(),
         date: formData.get("date"),
         duration: Number(formData.get("duration")),
         status: formData.get("status"),
-        tags: formData.get("tags").split(",").map((tag) => tag.trim()).filter(Boolean),
+        tags: formData.get("tags"),
         notes: formData.get("notes").trim()
       };
-      if (!record.topic || !record.date || !Number.isInteger(record.duration) || record.duration < 1) return;
 
-      if (editingId) {
-        records = records.map((item) => item.id === editingId ? record : item);
-        showMessage("학습 기록을 수정했습니다.");
-      } else {
-        records.push(record);
-        showMessage("학습 기록을 저장했습니다.");
+      try {
+        records = editingId
+          ? StudyRecords.updateRecord(records, editingId, input)
+          : StudyRecords.addRecord(records, input, createId());
+      } catch (error) {
+        if (!(error instanceof StudyRecords.RecordValidationError)) throw error;
+        showMessage(error.message, "error");
+        return;
       }
+
+      showMessage(editingId ? "학습 기록을 수정했습니다." : "학습 기록을 저장했습니다.");
       persist();
       resetForm(false);
       render();
@@ -232,10 +236,8 @@
     function render() {
       const query = document.querySelector("#search").value.trim().toLowerCase();
       const filter = document.querySelector("#filter").value;
-      const visibleRecords = records
-        .filter((record) => filter === "all" || record.status === filter)
-        .filter((record) => [record.topic, record.notes, record.tags.join(" ")].join(" ").toLowerCase().includes(query))
-        .sort((a, b) => b.date.localeCompare(a.date));
+      const visibleRecords = StudyRecords.filterRecords(records, { query, status: filter });
+      const summary = StudyRecords.summarizeRecords(records);
 
       recordsElement.replaceChildren();
       if (!visibleRecords.length) {
@@ -246,9 +248,9 @@
       } else {
         visibleRecords.forEach((record) => recordsElement.append(createRecordElement(record)));
       }
-      document.querySelector("#record-count").textContent = `${records.length}개`;
-      document.querySelector("#total-duration").textContent = formatDuration(records.reduce((sum, record) => sum + record.duration, 0));
-      document.querySelector("#completed-count").textContent = `${records.filter((record) => record.status === "completed").length}개`;
+      document.querySelector("#record-count").textContent = `${summary.recordCount}개`;
+      document.querySelector("#total-duration").textContent = StudyRecords.formatDuration(summary.totalMinutes);
+      document.querySelector("#completed-count").textContent = `${summary.completedCount}개`;
     }
 
     function createRecordElement(record) {
@@ -259,7 +261,7 @@
       title.textContent = record.topic;
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.textContent = `${record.date} · ${formatDuration(record.duration)}`;
+      meta.textContent = `${record.date} · ${StudyRecords.formatDuration(record.duration)}`;
       const status = document.createElement("span");
       status.className = `status ${record.status}`;
       status.textContent = statusLabels[record.status];
@@ -306,7 +308,7 @@
 
     function deleteRecord(id) {
       if (!window.confirm("이 학습 기록을 삭제할까요?")) return;
-      records = records.filter((record) => record.id !== id);
+      records = StudyRecords.deleteRecord(records, id);
       persist();
       showMessage("학습 기록을 삭제했습니다.");
       render();
@@ -319,7 +321,7 @@
       document.querySelector("#form-title").textContent = "새 학습 기록";
       document.querySelector("#submit-button").textContent = "기록 저장";
       cancelButton.hidden = true;
-      if (clearMessage) messageElement.textContent = "";
+      if (clearMessage) showMessage("");
     }
 
     function persist() {
@@ -330,14 +332,9 @@
       return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     }
 
-    function formatDuration(minutes) {
-      const hours = Math.floor(minutes / 60);
-      const remainingMinutes = minutes % 60;
-      return hours ? `${hours}시간 ${remainingMinutes}분` : `${remainingMinutes}분`;
-    }
-
-    function showMessage(message) {
+    function showMessage(message, type = "success") {
       messageElement.textContent = message;
+      messageElement.classList.toggle("error", type === "error");
     }
   </script>
 </body>

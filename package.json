@@ -16,8 +16,8 @@
     "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
-    "lint": "node --check scripts/dora-metrics.js && node --check scripts/dora-metrics.test.js && node --check scripts/report-security-findings.js && node --check docs/experiment-tracker.js && node --check scripts/report-security-findings.test.js && node --check scripts/feature-flags.test.js && node --check scripts/experiment-tracker.test.js && node --check scripts/static-pages.test.js",
-    "test": "c8 --all --check-coverage --lines 80 --functions 80 --branches 80 --include=docs/feature-flags.js --include=docs/experiment-tracker.js --include=scripts/dora-metrics.js node --test"
+    "lint": "node --check scripts/dora-metrics.js && node --check scripts/dora-metrics.test.js && node --check docs/study-records.js && node --check scripts/study-records.test.js && node --check scripts/report-security-findings.js && node --check docs/experiment-tracker.js && node --check scripts/report-security-findings.test.js && node --check scripts/feature-flags.test.js && node --check scripts/experiment-tracker.test.js && node --check scripts/static-pages.test.js",
+    "test": "c8 --all --check-coverage --lines 80 --functions 80 --branches 80 --include=docs/feature-flags.js --include=docs/experiment-tracker.js --include=docs/study-records.js --include=scripts/dora-metrics.js node --test"
   },
   "devDependencies": {
     "c8": "11.0.0"
