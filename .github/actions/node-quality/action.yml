@@ -53,7 +53,7 @@ runs:
       shell: bash
       run: npm run lint
 
-    - name: Run tests
+    - name: Run tests and enforce coverage thresholds
       if: inputs.run-test == 'true'
       shell: bash
       run: npm test

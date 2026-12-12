@@ -5,10 +5,12 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const docsDirectory = path.resolve(__dirname, "..", "docs");
-const featureFlagsSource = fs.readFileSync(path.join(docsDirectory, "feature-flags.js"), "utf8");
-const trackerSource = fs.readFileSync(path.join(docsDirectory, "experiment-tracker.js"), "utf8");
+const featureFlagsPath = path.join(docsDirectory, "feature-flags.js");
+const trackerPath = path.join(docsDirectory, "experiment-tracker.js");
+const featureFlagsSource = fs.readFileSync(featureFlagsPath, "utf8");
+const trackerSource = fs.readFileSync(trackerPath, "utf8");
 
-function createTracker(userId, initialStorage = {}) {
+function createTracker(userId, initialStorage = {}, storageWritable = true) {
   const storage = new Map(Object.entries(initialStorage));
   const dispatchedEvents = [];
   const errors = [];
@@ -17,7 +19,10 @@ function createTracker(userId, initialStorage = {}) {
     location: { search: `?userId=${encodeURIComponent(userId)}` },
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, value)
+      setItem: (key, value) => {
+        if (!storageWritable) throw new Error("Storage is read-only");
+        storage.set(key, value);
+      }
     },
     dispatchEvent: (event) => dispatchedEvents.push(event)
   };
@@ -28,7 +33,7 @@ function createTracker(userId, initialStorage = {}) {
     }
   }
 
-  vm.runInNewContext(featureFlagsSource + trackerSource, {
+  const context = {
     window,
     URLSearchParams,
     CustomEvent: MockCustomEvent,
@@ -38,7 +43,9 @@ function createTracker(userId, initialStorage = {}) {
     TypeError,
     RangeError,
     console: { error: (...args) => errors.push(args) }
-  });
+  };
+  new vm.Script(featureFlagsSource, { filename: featureFlagsPath }).runInNewContext(context);
+  new vm.Script(trackerSource, { filename: trackerPath }).runInNewContext(context);
 
   return { tracker: window.ExperimentTracker, storage, dispatchedEvents, errors };
 }
@@ -90,6 +97,14 @@ test("unknown experiments and malformed event names are rejected", () => {
   assert.throws(() => tracker.track("gradePredictionCta", "Invalid Event"), /Event names/);
 });
 
+test("invalid event storage shapes are rejected by the event reader", () => {
+  const { tracker } = createTracker("learner-19", {
+    "study-ab-test-events": JSON.stringify({ eventName: "not-an-array" })
+  });
+
+  assert.throws(() => tracker.getEvents(), /must be an array/);
+});
+
 test("storage errors are reported without preventing event dispatch", () => {
   const failedTracker = createTracker("learner-19", {
     "study-ab-test-events": "not-json"
@@ -98,6 +113,14 @@ test("storage errors are reported without preventing event dispatch", () => {
 
   assert.equal(failedTracker.errors.length, 1);
   assert.equal(failedTracker.dispatchedEvents.length, 1);
+});
+
+test("storage write failures are reported while event dispatch still succeeds", () => {
+  const { tracker, dispatchedEvents, errors } = createTracker("learner-20", {}, false);
+  tracker.getVariant("gradePredictionCta");
+
+  assert.equal(errors.length, 1);
+  assert.equal(dispatchedEvents.length, 1);
 });
 
 test("event storage retains only the most recent 500 events", () => {

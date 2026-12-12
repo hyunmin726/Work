@@ -72,6 +72,12 @@ Feature Flag와 같은 URL `userId` 또는 `study-user-id`를 사용합니다.
 `study-ab-test-events`에 최근 500개까지 저장하고, `study:experiment-event` 브라우저 이벤트로도
 발행해 분석 도구에서 연결할 수 있습니다. 서버로 자동 전송되지는 않습니다.
 
+## 단위 테스트 및 커버리지
+
+`npm test`는 Node.js 내장 테스트 러너로 단위 테스트를 실행하고, `c8`으로 DORA 수집기,
+Feature Flag 판정기, A/B 이벤트 추적기의 라인·함수·분기 커버리지를 측정합니다. 각 지표가
+80% 미만이면 명령이 실패하며, CI의 Node 품질 검사도 같은 명령을 실행해 기준을 적용합니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`, 기능·수정 브랜치 push와 `main` 대상 Pull Request에서

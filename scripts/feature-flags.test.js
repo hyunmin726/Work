@@ -7,13 +7,19 @@ const vm = require("node:vm");
 const featureFlagsPath = path.resolve(__dirname, "..", "docs", "feature-flags.js");
 const featureFlagsSource = fs.readFileSync(featureFlagsPath, "utf8");
 
-function createFeatureFlags(config, search = "", storedUserId = null) {
+function createFeatureFlags(config, search = "", storedUserId = null, storageAvailable = true) {
   const window = {
     FEATURE_FLAGS_CONFIG: config,
     location: { search },
-    localStorage: { getItem: () => storedUserId }
+    localStorage: {
+      getItem: () => {
+        if (!storageAvailable) throw new Error("Storage is blocked");
+        return storedUserId;
+      }
+    }
   };
-  vm.runInNewContext(featureFlagsSource, { window, URLSearchParams });
+  new vm.Script(featureFlagsSource, { filename: featureFlagsPath })
+    .runInNewContext({ window, URLSearchParams });
   return window.FeatureFlags;
 }
 
@@ -47,6 +53,19 @@ test("invalid URL user IDs fall back to the anonymous identity", () => {
   );
 
   assert.equal(flags.isEnabled("learningInsights"), true);
+});
+
+test("blocked storage and missing configuration fail safely", () => {
+  const anonymousFlag = createFeatureFlags(
+    { learningInsights: { enabled: true, users: ["anonymous"] } },
+    "",
+    null,
+    false
+  );
+  const noConfig = createFeatureFlags(undefined);
+
+  assert.equal(anonymousFlag.getUserId(), "anonymous");
+  assert.equal(noConfig.isEnabled("learningInsights"), false);
 });
 
 test("disabled, unknown, and malformed flags fail closed", () => {
