@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>학습 습관 분석</title>
+  <script src="feature-flags-config.js"></script>
+  <script src="feature-flags.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -99,7 +101,7 @@
         <h2 id="weekday-title">요일별 학습 빈도</h2>
         <div id="weekday-chart"></div>
       </section>
-      <section class="panel" aria-labelledby="pattern-title">
+      <section class="panel" id="learning-insights" aria-labelledby="pattern-title">
         <h2 id="pattern-title">발견된 학습 패턴</h2>
         <div class="insights" id="insights"></div>
       </section>
@@ -132,8 +134,14 @@
       if (!hasRecords) return;
 
       renderWeekdayChart(records);
-      renderInsights(records, totalMinutes);
+      if (window.FeatureFlags.isEnabled("learningInsights")) {
+        renderInsights(records, totalMinutes);
+      }
       renderTags(records);
+    }
+
+    if (!window.FeatureFlags.isEnabled("learningInsights")) {
+      document.querySelector("#learning-insights").hidden = true;
     }
 
     function loadRecords() {

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>성적 예측 모델</title>
+  <script src="feature-flags-config.js"></script>
+  <script src="feature-flags.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -96,7 +98,9 @@
   <main class="wrap">
     <h1>성적 예측 모델</h1>
     <p class="subtitle">평가 항목별 비중과 현재 점수로 최종 성적을 예측해 보세요.</p>
+    <p id="feature-disabled" class="message" role="status" hidden>이 기능은 현재 사용할 수 없습니다.</p>
 
+    <div id="grade-prediction-app">
     <section class="panel" aria-labelledby="assessment-title">
       <h2 id="assessment-title">평가 항목</h2>
       <div class="table-wrap">
@@ -156,9 +160,14 @@
         현재 점수가 입력된 항목의 평균을 남은 항목에도 적용해 예상 점수를 계산합니다.
       </p>
     </section>
+    </div>
   </main>
 
   <script>
+    if (!window.FeatureFlags.isEnabled("gradePrediction")) {
+      document.querySelector("#grade-prediction-app").hidden = true;
+      document.querySelector("#feature-disabled").hidden = false;
+    } else {
     const STORAGE_KEY = "grade-prediction-assessments";
     const initialAssessments = [
       { name: "중간고사", weight: 30, score: "" },
@@ -305,6 +314,7 @@
 
     function showMessage(message) {
       messageElement.textContent = message;
+    }
     }
   </script>
 </body>

@@ -32,6 +32,34 @@ Chart.js로 만든 정적 대시보드는 [`docs/dora-dashboard.html`](docs/dora
 간단한 학습 패턴을 분석합니다. 학습 기록 관리 페이지에서 기록을 추가한 뒤 분석 페이지를
 새로고침하면 최신 결과를 확인할 수 있습니다.
 
+## Feature Flags
+
+Docker 실행 시 다음 환경 변수로 기능별 활성화 여부와 대상 사용자 allowlist를 설정합니다.
+`*_USERS`가 비어 있으면 활성화된 기능은 모든 사용자에게 적용되고, 사용자 ID를 쉼표로
+지정하면 해당 ID에만 적용됩니다. ID는 영문자, 숫자, 점, 밑줄, 하이픈만 사용할 수 있습니다.
+
+| 기능 | 활성화 변수 | 대상 사용자 변수 |
+|---|---|---|
+| 학습 패턴 인사이트 | `FEATURE_LEARNING_INSIGHTS_ENABLED` | `FEATURE_LEARNING_INSIGHTS_USERS` |
+| 성적 예측 | `FEATURE_GRADE_PREDICTION_ENABLED` | `FEATURE_GRADE_PREDICTION_USERS` |
+| DORA 차트 | `FEATURE_DORA_CHARTS_ENABLED` | `FEATURE_DORA_CHARTS_USERS` |
+
+예를 들어 `.env`에 아래 값을 설정하면 성적 예측은 `alice`에게만, DORA 차트는 전체 사용자에게
+표시됩니다.
+
+```dotenv
+FEATURE_GRADE_PREDICTION_USERS=alice
+FEATURE_DORA_CHARTS_ENABLED=true
+```
+
+대상 사용자 ID는 URL의 `?userId=alice` 값이 우선 적용되고, 없으면 브라우저의
+`localStorage` 키 `study-user-id`를 사용합니다. 브라우저 개발자 도구 콘솔에서
+`localStorage.setItem("study-user-id", "alice")`를 실행해 ID를 지정할 수 있으며, 둘 다 없으면
+`anonymous`로 평가합니다.
+환경 변수 변경은 `docker compose up -d` 실행 시 컨테이너에 반영됩니다. 정적 배포에서는 기본값이
+모두 활성화됩니다. 이 클라이언트 측 플래그는 UI 노출 제어용이며 인증이나 보안 권한 검사를
+대신하지 않습니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`, 기능·수정 브랜치 push와 `main` 대상 Pull Request에서
