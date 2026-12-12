@@ -32,6 +32,12 @@ Chart.js로 만든 정적 대시보드는 [`docs/dora-dashboard.html`](docs/dora
 간단한 학습 패턴을 분석합니다. 학습 기록 관리 페이지에서 기록을 추가한 뒤 분석 페이지를
 새로고침하면 최신 결과를 확인할 수 있습니다.
 
+## 학습 기록 페르소나 평가
+
+서로 다른 사용 패턴을 가진 LLM 생성 페르소나 10개의 시나리오와 합성 피드백을
+[평가 보고서](docs/study-record-persona-evaluation.md)에 정리했습니다. 실제 사용자 인터뷰가
+아닌 자동화된 시나리오 기반 개발 평가입니다.
+
 ## Feature Flags
 
 Docker 실행 시 다음 환경 변수로 기능별 활성화 여부와 대상 사용자 allowlist를 설정합니다.

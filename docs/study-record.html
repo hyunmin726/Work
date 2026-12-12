@@ -39,6 +39,7 @@
     }
     .field { display: grid; gap: 6px; margin-bottom: 14px; }
     label { color: var(--muted); font-size: .9rem; }
+    .field-error { margin: 0; color: var(--danger); font-size: .85rem; }
     input, select, textarea {
       width: 100%;
       border: 1px solid var(--border);
@@ -50,6 +51,7 @@
     }
     textarea { min-height: 92px; resize: vertical; }
     input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+    [aria-invalid="true"] { border-color: var(--danger); }
     .actions { display: flex; gap: 8px; margin-top: 20px; }
     button {
       border: 0;
@@ -118,34 +120,40 @@
     <div class="layout">
       <section class="panel" aria-labelledby="form-title">
         <h2 id="form-title">새 학습 기록</h2>
-        <form id="record-form">
+        <form id="record-form" novalidate>
           <div class="field">
             <label for="topic">학습 주제 *</label>
-            <input id="topic" name="topic" required maxlength="100" placeholder="예: JavaScript 비동기 처리">
+            <input id="topic" name="topic" required maxlength="100" placeholder="예: JavaScript 비동기 처리" aria-describedby="topic-error">
+            <p class="field-error" id="topic-error" hidden></p>
           </div>
           <div class="field">
             <label for="date">학습일 *</label>
-            <input id="date" name="date" type="date" required>
+            <input id="date" name="date" type="date" required aria-describedby="date-error">
+            <p class="field-error" id="date-error" hidden></p>
           </div>
           <div class="field">
             <label for="duration">학습 시간 (분) *</label>
-            <input id="duration" name="duration" type="number" min="1" max="1440" required placeholder="예: 60">
+            <input id="duration" name="duration" type="number" min="1" max="1440" required placeholder="예: 60" aria-describedby="duration-error">
+            <p class="field-error" id="duration-error" hidden></p>
           </div>
           <div class="field">
             <label for="status">상태</label>
-            <select id="status" name="status">
+            <select id="status" name="status" aria-describedby="status-error">
               <option value="completed">완료</option>
               <option value="in-progress">진행 중</option>
               <option value="planned">예정</option>
             </select>
+            <p class="field-error" id="status-error" hidden></p>
           </div>
           <div class="field">
             <label for="tags">태그 (쉼표로 구분)</label>
-            <input id="tags" name="tags" maxlength="120" placeholder="예: frontend, 복습">
+            <input id="tags" name="tags" maxlength="120" placeholder="예: frontend, 복습" aria-describedby="tags-error">
+            <p class="field-error" id="tags-error" hidden></p>
           </div>
           <div class="field">
             <label for="notes">메모</label>
-            <textarea id="notes" name="notes" maxlength="1000" placeholder="핵심 내용이나 다음 학습 목표"></textarea>
+            <textarea id="notes" name="notes" maxlength="1000" placeholder="핵심 내용이나 다음 학습 목표" aria-describedby="notes-error"></textarea>
+            <p class="field-error" id="notes-error" hidden></p>
           </div>
           <div class="actions">
             <button type="submit" id="submit-button">기록 저장</button>
@@ -190,6 +198,8 @@
 
     document.querySelector("#date").value = new Date().toISOString().slice(0, 10);
     form.addEventListener("submit", saveRecord);
+    form.addEventListener("input", clearValidationError);
+    form.addEventListener("change", clearValidationError);
     cancelButton.addEventListener("click", resetForm);
     document.querySelector("#search").addEventListener("input", render);
     document.querySelector("#filter").addEventListener("change", render);
@@ -207,6 +217,7 @@
 
     function saveRecord(event) {
       event.preventDefault();
+      clearValidationErrors();
       const formData = new FormData(form);
       const input = {
         topic: formData.get("topic").trim(),
@@ -223,6 +234,7 @@
           : StudyRecords.addRecord(records, input, createId());
       } catch (error) {
         if (!(error instanceof StudyRecords.RecordValidationError)) throw error;
+        showValidationError(error);
         showMessage(error.message, "error");
         return;
       }
@@ -231,6 +243,45 @@
       persist();
       resetForm(false);
       render();
+    }
+
+    function showValidationError(error) {
+      const invalidFields = [];
+      for (const [name, message] of Object.entries(error.errors)) {
+        const field = form.elements.namedItem(name);
+        const errorElement = document.getElementById(`${name}-error`);
+        if (!field || !errorElement) throw new Error(`Missing form field or error message for ${name}`);
+        field.setAttribute("aria-invalid", "true");
+        errorElement.textContent = message;
+        errorElement.hidden = false;
+        invalidFields.push(field);
+      }
+      const firstInvalidField = invalidFields[0];
+      if (firstInvalidField) firstInvalidField.focus();
+    }
+
+    function clearValidationError(event) {
+      const field = event.target;
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return;
+      if (!field.hasAttribute("aria-invalid")) return;
+
+      field.removeAttribute("aria-invalid");
+      const errorElement = document.getElementById(`${field.name}-error`);
+      if (errorElement) {
+        errorElement.textContent = "";
+        errorElement.hidden = true;
+      }
+      const remainingErrors = [...form.querySelectorAll(".field-error:not([hidden])")]
+        .map((element) => element.textContent);
+      showMessage(remainingErrors.join(" "), remainingErrors.length ? "error" : "success");
+    }
+
+    function clearValidationErrors() {
+      form.querySelectorAll("[aria-invalid='true']").forEach((field) => field.removeAttribute("aria-invalid"));
+      form.querySelectorAll(".field-error").forEach((element) => {
+        element.textContent = "";
+        element.hidden = true;
+      });
     }
 
     function render() {
@@ -295,6 +346,8 @@
     }
 
     function startEditing(record) {
+      clearValidationErrors();
+      showMessage("");
       editingId = record.id;
       Object.entries(record).forEach(([key, value]) => {
         const field = form.elements[key];
@@ -317,6 +370,7 @@
     function resetForm(clearMessage = true) {
       editingId = null;
       form.reset();
+      clearValidationErrors();
       document.querySelector("#date").value = new Date().toISOString().slice(0, 10);
       document.querySelector("#form-title").textContent = "새 학습 기록";
       document.querySelector("#submit-button").textContent = "기록 저장";
