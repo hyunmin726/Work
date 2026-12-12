@@ -18,6 +18,7 @@
   }
 
   window.FeatureFlags = Object.freeze({
+    getUserId: getCurrentUserId,
     isEnabled(name) {
       const flag = config[name];
       if (!flag || flag.enabled !== true || !Array.isArray(flag.users)) return false;

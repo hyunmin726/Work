@@ -60,6 +60,18 @@ FEATURE_DORA_CHARTS_ENABLED=true
 모두 활성화됩니다. 이 클라이언트 측 플래그는 UI 노출 제어용이며 인증이나 보안 권한 검사를
 대신하지 않습니다.
 
+## A/B 테스트
+
+성적 예측 버튼 실험 `gradePredictionCta`는 `control`(기존 “성적 예측”)과 `treatment`
+(“내 예상 성적 확인”) 두 variant를 50:50으로 할당합니다. 실험명과 사용자 ID를 이용한 결정적
+해시를 사용하므로 같은 사용자는 페이지를 다시 열어도 같은 variant를 받습니다. 사용자 ID는
+Feature Flag와 같은 URL `userId` 또는 `study-user-id`를 사용합니다.
+
+노출은 `experiment_exposure`, 버튼 클릭은 `grade_prediction_attempted`, 예측 성공은
+`grade_prediction_completed` 이벤트로 기록합니다. 이벤트는 브라우저 `localStorage`의
+`study-ab-test-events`에 최근 500개까지 저장하고, `study:experiment-event` 브라우저 이벤트로도
+발행해 분석 도구에서 연결할 수 있습니다. 서버로 자동 전송되지는 않습니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`, 기능·수정 브랜치 push와 `main` 대상 Pull Request에서
